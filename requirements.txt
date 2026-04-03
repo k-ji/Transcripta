@@ -1,0 +1,7 @@
+pyyaml
+requests
+yt-dlp
+ollama
+openai
+feedparser
+beautifulsoup4

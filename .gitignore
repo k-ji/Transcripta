@@ -1,0 +1,7 @@
+data/podcasts.db
+data/transcripts/
+viewer/transcripts/
+__pycache__/
+*.pyc
+.env
+.DS_Store

@@ -1,0 +1,2383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transcripta</title>
+    <link rel="icon" type="image/x-icon" href="podcast-favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="podcast-favicon-32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="podcast-icon-180.png">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="podcast_data.js"></script>
+    <style>
+        :root {
+            --bg-primary: #fafafa;
+            --bg-secondary: #ffffff;
+            --bg-sidebar: #f5f5f5;
+            --bg-summary: #fef6f0;
+            --text-primary: #1a1a1a;
+            --text-secondary: #666666;
+            --text-muted: #999999;
+            --border-color: #e5e5e5;
+            --accent-color: #e67e22;
+            --accent-hover: #d35400;
+            --summary-border: #f0d0b0;
+            --highlight-bg: #fff3cd;
+            --sidebar-width: 340px;
+            --content-max-width: 800px;
+            --channel-bar-height: auto;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #1a1a1a;
+            --bg-secondary: #242424;
+            --bg-sidebar: #1e1e1e;
+            --bg-summary: #2a2015;
+            --text-primary: #e8e8e8;
+            --text-secondary: #a0a0a0;
+            --text-muted: #707070;
+            --border-color: #333333;
+            --summary-border: #4a3520;
+            --highlight-bg: #3d3520;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Top Channel Bar — collapsed row */
+        .channel-bar {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            padding: 8px 16px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .channel-bar-toggle {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            user-select: none;
+            padding: 5px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-primary);
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+            transition: all 0.15s;
+        }
+
+        .channel-bar-toggle:hover {
+            border-color: var(--accent-color);
+        }
+
+        .channel-bar-toggle .arrow {
+            font-size: 10px;
+            color: var(--text-muted);
+            transition: transform 0.2s;
+        }
+
+        .channel-bar-toggle.open .arrow {
+            transform: rotate(180deg);
+        }
+
+        .channel-bar-active {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--accent-color);
+            padding: 5px 12px;
+            border-radius: 20px;
+            background: rgba(230, 126, 34, 0.08);
+        }
+
+        [data-theme="dark"] .channel-bar-active {
+            background: rgba(230, 126, 34, 0.15);
+        }
+
+        .channel-bar-clear {
+            display: none;
+            font-size: 14px;
+            color: var(--text-muted);
+            cursor: pointer;
+            line-height: 1;
+            padding: 0 2px;
+            border-radius: 50%;
+            transition: color 0.15s;
+        }
+
+        .channel-bar-clear:hover {
+            color: var(--text-primary);
+        }
+
+        .channel-bar-clear.visible {
+            display: inline;
+        }
+
+        .channel-bar-controls {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            margin-left: auto;
+            flex-shrink: 0;
+        }
+
+        /* Channel Panel — expandable overlay */
+        .channel-panel {
+            display: none;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            padding: 16px 20px 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+        }
+
+        .channel-panel.open {
+            display: block;
+        }
+
+        .channel-panel-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .channel-provider {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .channel-provider-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            width: 100px;
+            flex-shrink: 0;
+            padding-top: 5px;
+        }
+
+        .channel-provider-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .channel-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+            white-space: nowrap;
+            border: 1px solid var(--border-color);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            user-select: none;
+        }
+
+        .channel-chip:hover {
+            opacity: 0.85;
+        }
+
+        .channel-chip.active {
+            color: white;
+        }
+
+        /* Provider colors for chips */
+        .channel-chip[data-provider="bloomberg"] { border-color: #2196F3; color: #1976D2; }
+        .channel-chip[data-provider="bloomberg"].active { background: #2196F3; border-color: #2196F3; color: white; }
+
+        .channel-chip[data-provider="gs"] { border-color: #7B6E2E; color: #7B6E2E; }
+        .channel-chip[data-provider="gs"].active { background: #8B7D3C; border-color: #8B7D3C; color: white; }
+
+        .channel-chip[data-provider="ms"] { border-color: #6366f1; color: #6366f1; }
+        .channel-chip[data-provider="ms"].active { background: #6366f1; border-color: #6366f1; color: white; }
+
+        .channel-chip[data-provider="wsj"] { border-color: #607D8B; color: #607D8B; }
+        .channel-chip[data-provider="wsj"].active { background: #607D8B; border-color: #607D8B; color: white; }
+
+        .channel-chip[data-provider="other"] { border-color: #8D6E63; color: #8D6E63; }
+        .channel-chip[data-provider="other"].active { background: #8D6E63; border-color: #8D6E63; color: white; }
+
+        .channel-chip .ep-count {
+            font-size: 10px;
+            opacity: 0.6;
+            font-weight: 400;
+        }
+
+        .channel-chip-all {
+            font-weight: 600;
+            background: var(--bg-secondary);
+            border: 1px solid var(--text-muted);
+        }
+
+        .channel-chip-all.active {
+            background: var(--text-primary);
+            border-color: var(--text-primary);
+            color: var(--bg-primary);
+        }
+
+        /* Container */
+        .container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Sidebar - Date grouped episodes */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        .search-box {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 9px 14px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 13px;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 3px rgba(230, 126, 34, 0.1);
+        }
+
+        .episode-count {
+            padding: 8px 14px;
+            font-size: 12px;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--bg-sidebar);
+        }
+
+        .episode-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0;
+        }
+
+        /* Date group headers — visually distinct from episodes */
+        .date-group-header {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            padding: 7px 14px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #5D4037;
+            background: #EFEBE9;
+            border-bottom: 1px solid #D7CCC8;
+            border-top: 1px solid #D7CCC8;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            letter-spacing: 0.2px;
+        }
+
+        [data-theme="dark"] .date-group-header {
+            color: #BCAAA4;
+            background: #2c2420;
+            border-bottom-color: #3e3530;
+            border-top-color: #3e3530;
+        }
+
+        .date-group-header .date-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .date-group-header .date-count {
+            font-size: 10px;
+            font-weight: 500;
+            color: #8D6E63;
+            background: rgba(141,110,99,0.1);
+            padding: 1px 7px;
+            border-radius: 10px;
+        }
+
+        [data-theme="dark"] .date-group-header .date-count {
+            color: #A1887F;
+            background: rgba(161,136,127,0.15);
+        }
+
+        .date-group-today {
+            color: #BF360C;
+            background: #FBE9E7;
+            border-bottom-color: #FFCCBC;
+            border-top-color: #FFCCBC;
+        }
+
+        [data-theme="dark"] .date-group-today {
+            color: #FF8A65;
+            background: #2c1f1a;
+            border-bottom-color: #4a3028;
+            border-top-color: #4a3028;
+        }
+
+        .episode-item {
+            padding: 10px 14px;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border-color);
+            transition: background 0.15s;
+        }
+
+        .episode-item:hover {
+            background: var(--bg-secondary);
+        }
+
+        .episode-item.active {
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent-color);
+            padding-left: 11px;
+        }
+
+        .episode-meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 4px;
+        }
+
+        .episode-channel-tag {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 1px 6px;
+            border-radius: 3px;
+            white-space: nowrap;
+            max-width: 120px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .episode-channel-tag[data-provider="bloomberg"] { color: #1976D2; background: rgba(33,150,243,0.1); }
+        .episode-channel-tag[data-provider="gs"]        { color: #7B6E2E; background: rgba(123,110,46,0.1); }
+        .episode-channel-tag[data-provider="ms"]        { color: #6366f1; background: rgba(99,102,241,0.1); }
+        .episode-channel-tag[data-provider="wsj"]       { color: #607D8B; background: rgba(96,125,139,0.1); }
+        .episode-channel-tag[data-provider="other"]     { color: #8D6E63; background: rgba(141,110,99,0.1); }
+
+        [data-theme="dark"] .episode-channel-tag[data-provider="bloomberg"] { color: #64B5F6; background: rgba(33,150,243,0.15); }
+        [data-theme="dark"] .episode-channel-tag[data-provider="gs"]        { color: #C8B86A; background: rgba(123,110,46,0.15); }
+        [data-theme="dark"] .episode-channel-tag[data-provider="ms"]        { color: #a5b4fc; background: rgba(99,102,241,0.15); }
+        [data-theme="dark"] .episode-channel-tag[data-provider="wsj"]       { color: #90A4AE; background: rgba(96,125,139,0.15); }
+        [data-theme="dark"] .episode-channel-tag[data-provider="other"]     { color: #BCAAA4; background: rgba(141,110,99,0.15); }
+
+        .episode-time {
+            font-size: 10px;
+            color: var(--text-muted);
+        }
+
+        .episode-title {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-primary);
+            line-height: 1.45;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .episode-badges {
+            margin-top: 4px;
+            display: flex;
+            gap: 6px;
+        }
+
+        .badge {
+            font-size: 10px;
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: var(--bg-primary);
+            color: var(--text-muted);
+        }
+
+        .badge.has-summary {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        [data-theme="dark"] .badge.has-summary {
+            background: #1e3a2f;
+            color: #75b798;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .content-header {
+            padding: 10px 24px;
+            border-bottom: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-shrink: 0;
+        }
+
+        .content-title {
+            font-size: 14px;
+            color: var(--text-secondary);
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .episode-link {
+            font-size: 12px;
+            color: var(--accent-color);
+            text-decoration: none;
+            padding: 4px 10px;
+            border-radius: 4px;
+            background: var(--bg-secondary);
+            white-space: nowrap;
+            margin-right: 12px;
+        }
+
+        .episode-link:hover {
+            background: var(--accent-color);
+            color: white;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .toggle-group {
+            display: flex;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .toggle-btn {
+            padding: 5px 12px;
+            border: none;
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .toggle-btn:not(:last-child) {
+            border-right: 1px solid var(--border-color);
+        }
+
+        .toggle-btn.active {
+            background: var(--accent-color);
+            color: white;
+        }
+
+        .toggle-btn:hover:not(.active) {
+            background: var(--bg-sidebar);
+        }
+
+        .btn {
+            padding: 5px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .btn:hover {
+            background: var(--bg-sidebar);
+        }
+
+        .btn-sm {
+            padding: 4px 8px;
+            font-size: 12px;
+        }
+
+        .content-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 32px;
+            background: var(--bg-secondary);
+        }
+
+        .content-wrapper {
+            max-width: var(--content-max-width);
+            margin: 0 auto;
+        }
+
+        /* Episode Header */
+        .episode-header {
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .episode-header-date {
+            font-size: 13px;
+            color: var(--accent-color);
+            margin-bottom: 8px;
+        }
+
+        .episode-header-title {
+            font-size: 24px;
+            font-weight: 600;
+            line-height: 1.3;
+        }
+
+        /* Summary Panel */
+        .summary-panel {
+            background: var(--bg-summary);
+            border: 1px solid var(--summary-border);
+            border-radius: 8px;
+            padding: 20px 24px;
+            margin-bottom: 24px;
+        }
+
+        .summary-panel h3 {
+            font-size: 14px;
+            color: var(--accent-color);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .summary-content {
+            font-size: 14px;
+            line-height: 1.7;
+            color: var(--text-primary);
+        }
+
+        .summary-content h1 {
+            font-size: 17px;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            color: var(--accent-color);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 6px;
+        }
+
+        .summary-content h2 {
+            font-size: 15px;
+            margin-top: 18px;
+            margin-bottom: 8px;
+            color: var(--accent-color);
+        }
+
+        .summary-content h3 {
+            font-size: 14px;
+            margin-top: 12px;
+            margin-bottom: 6px;
+            color: var(--text-primary);
+        }
+
+        .summary-content ul, .summary-content ol {
+            margin-left: 20px;
+            margin-bottom: 12px;
+        }
+
+        .summary-content li {
+            margin-bottom: 4px;
+        }
+
+        .summary-content li ul, .summary-content li ol {
+            margin-top: 4px;
+            margin-bottom: 4px;
+        }
+
+        .summary-content p {
+            margin-bottom: 12px;
+        }
+
+        .summary-content hr {
+            border: none;
+            border-top: 1px solid var(--border-color);
+            margin: 16px 0;
+        }
+
+        .summary-content blockquote {
+            border-left: 3px solid var(--accent-color);
+            padding-left: 16px;
+            margin: 12px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        .no-summary {
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        /* Transcript */
+        .transcript-content {
+            font-family: 'Georgia', 'Times New Roman', serif;
+            font-size: 16px;
+            line-height: 1.8;
+        }
+
+        .transcript-content p {
+            margin-bottom: 1.2em;
+            text-align: justify;
+        }
+
+        .transcript-content .speaker {
+            font-weight: 600;
+            color: var(--accent-color);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        /* Empty State */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-muted);
+            text-align: center;
+            padding: 40px;
+        }
+
+        .empty-state .icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .empty-state h2 {
+            font-size: 18px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        /* Keyboard hints */
+        .shortcuts-hint {
+            font-size: 11px;
+            color: var(--text-muted);
+            padding: 6px 14px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .shortcuts-hint kbd {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 3px;
+            padding: 1px 5px;
+            font-family: monospace;
+            font-size: 10px;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+
+        /* Top-level tabs */
+        .top-tabs {
+            display: flex;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 16px;
+            flex-shrink: 0;
+        }
+
+        .top-tab {
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.15s;
+            user-select: none;
+        }
+
+        .top-tab:hover {
+            color: var(--text-primary);
+        }
+
+        .top-tab.active {
+            color: var(--accent-color);
+            border-bottom-color: var(--accent-color);
+        }
+
+        /* Summary View */
+        .summary-view {
+            display: none;
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 32px;
+            background: var(--bg-primary);
+        }
+
+        .summary-view.active {
+            display: block;
+        }
+
+        .summary-view-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .summary-date-header {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text-primary);
+            padding: 12px 0 8px;
+            margin-top: 8px;
+            border-bottom: 2px solid var(--accent-color);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .summary-date-header:first-child {
+            margin-top: 0;
+        }
+
+        .summary-date-count {
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text-muted);
+            background: var(--bg-sidebar);
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+
+        .summary-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+            gap: 12px;
+            margin: 12px 0 20px;
+        }
+
+        .summary-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+            transition: box-shadow 0.15s;
+        }
+
+        .summary-card:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        [data-theme="dark"] .summary-card:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+
+        .summary-card-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px 6px;
+        }
+
+        .summary-card-source {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .summary-card-source img {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+        }
+
+        .summary-card-source .provider-icon {
+            font-size: 14px;
+            line-height: 1;
+        }
+
+        .summary-card-show {
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        .summary-card-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+            line-height: 1.4;
+            padding: 0 14px 8px;
+        }
+
+        .summary-card-takeaways {
+            padding: 0 14px 12px;
+            font-size: 12.5px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+        }
+
+        .summary-card-takeaways ul {
+            margin: 0;
+            padding-left: 18px;
+        }
+
+        .summary-card-takeaways li {
+            margin-bottom: 3px;
+        }
+
+        .summary-card-short {
+            font-size: 12.5px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+        }
+
+        .summary-card-tags {
+            padding: 4px 14px 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .stag {
+            font-size: 10px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .stag-ticker {
+            background: rgba(33, 150, 243, 0.1);
+            color: #1976D2;
+        }
+
+        .stag-asset {
+            background: rgba(76, 175, 80, 0.1);
+            color: #388E3C;
+        }
+
+        .stag-theme {
+            background: rgba(156, 39, 176, 0.1);
+            color: #7B1FA2;
+        }
+
+        [data-theme="dark"] .stag-ticker { background: rgba(33, 150, 243, 0.15); color: #64B5F6; }
+        [data-theme="dark"] .stag-asset { background: rgba(76, 175, 80, 0.15); color: #81C784; }
+        [data-theme="dark"] .stag-theme { background: rgba(156, 39, 176, 0.15); color: #CE93D8; }
+
+        .summary-card-expand-btn {
+            padding: 6px 14px;
+            border-top: 1px solid var(--border-color);
+            font-size: 11px;
+            color: var(--accent-color);
+            cursor: pointer;
+            user-select: none;
+            text-align: center;
+        }
+
+        .summary-card-expand-btn:hover {
+            background: var(--bg-sidebar);
+        }
+
+        .summary-card-body {
+            padding: 0 14px 14px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .summary-card-body .summary-content {
+            font-size: 13px;
+            line-height: 1.7;
+            padding-top: 12px;
+        }
+
+        .summary-load-more {
+            display: block;
+            margin: 24px auto;
+            padding: 10px 28px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .summary-load-more:hover {
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+        }
+
+        .summary-no-data {
+            text-align: center;
+            color: var(--text-muted);
+            padding: 60px 20px;
+            font-size: 14px;
+        }
+
+        /* Home View (Headlines) */
+        .home-view {
+            display: none;
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px 32px;
+            background: var(--bg-primary);
+        }
+
+        .home-view.active {
+            display: block;
+        }
+
+        .home-view-inner {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .home-date-header {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-primary);
+            padding: 10px 0 6px;
+            margin-top: 4px;
+            border-bottom: 2px solid var(--accent-color);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .home-date-header:first-child {
+            margin-top: 0;
+        }
+
+        .home-date-count {
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text-muted);
+            background: var(--bg-sidebar);
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+
+        .home-headlines {
+            list-style: none;
+            margin: 6px 0 16px;
+            padding: 0;
+        }
+
+        .home-headline {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            padding: 5px 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+
+        .home-headline:hover {
+            background: var(--bg-secondary);
+        }
+
+        .home-headline-source {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            white-space: nowrap;
+            min-width: 110px;
+            flex-shrink: 0;
+        }
+
+        .home-headline-source img {
+            width: 14px;
+            height: 14px;
+            border-radius: 2px;
+            vertical-align: -2px;
+            margin-right: 3px;
+        }
+
+        .home-headline-title {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-primary);
+            line-height: 1.4;
+        }
+
+        .home-load-more {
+            display: block;
+            margin: 20px auto;
+            padding: 8px 24px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .home-load-more:hover {
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .sidebar {
+                width: 280px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Top-level tabs -->
+    <div class="top-tabs">
+        <div class="top-tab active" data-tab="home" onclick="switchTopTab('home')">Home</div>
+        <div class="top-tab" data-tab="summary" onclick="switchTopTab('summary')">Summary</div>
+        <div class="top-tab" data-tab="content" onclick="switchTopTab('content')">Content</div>
+    </div>
+
+    <!-- Top Channel Bar — toggle row -->
+    <div class="channel-bar">
+        <div class="channel-bar-toggle" id="channel-toggle" onclick="toggleChannelPanel()">
+            <span>🎙 Channels</span>
+            <span class="arrow">▼</span>
+        </div>
+        <div class="channel-bar-active" id="channel-active-label">
+            <span id="channel-active-text">All Channels</span>
+            <span class="channel-bar-clear" id="channel-clear" onclick="selectChannel(null)" title="Back to All Channels">✕</span>
+        </div>
+        <div class="channel-bar-controls">
+            <button class="btn btn-sm" onclick="toggleTheme()" id="theme-btn" title="Toggle dark mode">🌙</button>
+        </div>
+    </div>
+    <!-- Expandable channel panel -->
+    <div class="channel-panel" id="channel-panel"></div>
+
+    <!-- Home View (Headlines) -->
+    <div class="home-view active" id="home-view">
+        <div class="home-view-inner" id="home-view-inner"></div>
+    </div>
+
+    <!-- Summary View (Tab 2) -->
+    <div class="summary-view" id="summary-view">
+        <div class="summary-view-inner" id="summary-view-inner"></div>
+    </div>
+
+    <!-- Content View (Tab 2) -->
+    <div class="container" id="content-view" style="display: none;">
+        <!-- Sidebar: Date-grouped episodes -->
+        <aside class="sidebar">
+            <div class="search-box">
+                <input type="text" class="search-input" id="search-input" placeholder="Search episodes...">
+            </div>
+            <div class="episode-count" id="episode-count">
+                <span id="count-text">All episodes</span>
+                <span id="summary-count"></span>
+            </div>
+            <div class="episode-list" id="episode-list"></div>
+            <div class="shortcuts-hint">
+                <kbd>↑</kbd> <kbd>↓</kbd> Navigate &nbsp; <kbd>/</kbd> Search &nbsp; <kbd>o</kbd> Channels &nbsp; <kbd>c</kbd> Clear &nbsp; <kbd>Tab</kbd> Next
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="content-header">
+                <div class="content-title" id="content-title">Select an episode</div>
+                <a id="episode-link" href="#" target="_blank" class="episode-link" style="display: none;">Open Original ↗</a>
+                <div class="header-controls">
+                    <div class="toggle-group">
+                        <button class="toggle-btn" id="btn-summary" onclick="toggleView('summary')">Summary</button>
+                        <button class="toggle-btn active" id="btn-transcript" onclick="toggleView('transcript')">Transcript</button>
+                    </div>
+                    <div class="toggle-group">
+                        <button class="btn" onclick="downloadAsImage('summary')" title="Download Summary as Image">📋 ↓</button>
+                        <button class="btn" onclick="downloadAsImage('transcript')" title="Download Transcript as Image">📄 ↓</button>
+                    </div>
+                    <div class="toggle-group">
+                        <button class="btn" onclick="changeFontSize(-1)">A-</button>
+                        <button class="btn" onclick="changeFontSize(1)">A+</button>
+                    </div>
+                </div>
+            </div>
+            <div class="content-body" id="content-body">
+                <div class="empty-state">
+                    <div class="icon">🎙️</div>
+                    <h2>Transcripta</h2>
+                    <p>Select a channel and episode to start reading.</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // State
+        let currentChannel = null; // null = all channels
+        let currentEpisode = null;
+        let allEpisodes = []; // all episodes merged from all podcasts
+        let filteredEpisodes = [];
+        let selectedIndex = -1;
+        let showSummary = false;
+        let showTranscript = true;
+        let currentFontSize = 16;
+
+        // Podcast name lookup
+        const podcastNames = {};
+        const SHORT_NAMES = {
+            'bloombergsurveillanc': 'Surveillance',
+            'bigtake': 'Big Take',
+            'oddlots': 'OddLots',
+            'wallstreetweek': 'Wall St Week',
+            'realyield': 'Real Yield',
+            'openinterest': 'Open Interest',
+            'etfiq': 'ETF IQ',
+            'bloombergtech': 'Bloomberg Tech',
+            'chinashow': 'China Show',
+            'horizons': 'Horizons',
+            'theclose': 'The Close',
+            'thepulse': 'The Pulse',
+            'balanceofpower': 'Balance of Power',
+            'talksatgs': 'Talks at GS',
+            'exchanges': 'Exchanges',
+            'themarkets': 'The Markets',
+            'thoughtsonthemarket': 'Thoughts on Mkt',
+            'wsjwhatsnews': "What's News",
+            'wsjtechnewsbriefing': 'Tech Brief',
+            'wsjopinionpotomacwat': 'Potomac Watch',
+            'wsjstakeontheweek': 'Take On Week',
+            'macrovoices': 'Macro Voices',
+            'marketplace': 'Marketplace',
+            'saxomarketcall': 'Saxo Mkt Call',
+            'acquired': 'Acquired',
+            'allin': 'All-In',
+            'guigu101': '硅谷101',
+            'geopoliticalcousins': 'Geo Cousins',
+        };
+
+        // Provider groups with colors and CSS keys
+        const PROVIDER_GROUPS = {
+            'Bloomberg': { icon: '🔵', cssKey: 'bloomberg', podcasts: ['bloombergsurveillanc', 'bigtake', 'oddlots', 'wallstreetweek', 'realyield', 'openinterest', 'etfiq', 'bloombergtech', 'chinashow', 'horizons', 'theclose', 'thepulse', 'balanceofpower'] },
+            'Goldman Sachs': { icon: '🟡', cssKey: 'gs', podcasts: ['talksatgs', 'exchanges', 'themarkets'] },
+            'Morgan Stanley': { icon: '🔷', cssKey: 'ms', podcasts: ['thoughtsonthemarket'] },
+            'WSJ': { icon: '📰', cssKey: 'wsj', podcasts: ['wsjwhatsnews', 'wsjtechnewsbriefing', 'wsjopinionpotomacwat', 'wsjstakeontheweek'] },
+        };
+
+        // Build podcast → provider lookup
+        const podcastProvider = {};
+        for (const [, info] of Object.entries(PROVIDER_GROUPS)) {
+            for (const pid of info.podcasts) {
+                podcastProvider[pid] = info.cssKey;
+            }
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', init);
+
+        function init() {
+            loadPreferences();
+
+            if (typeof PODCAST_DATA === 'undefined') {
+                document.getElementById('episode-list').innerHTML = `
+                    <div class="empty-state" style="height: auto; padding: 40px;">
+                        <p>Data not found. Run:<br><code>python build_podcast_viewer.py</code></p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Build name lookup
+            PODCAST_DATA.podcasts.forEach(p => {
+                podcastNames[p.id] = SHORT_NAMES[p.id] || p.name;
+            });
+
+            // Merge all episodes with podcast info
+            buildAllEpisodes();
+
+            // Build channel chips
+            buildChannelBar();
+
+            // Restore top tab from sessionStorage
+            switchTopTab(currentTopTab);
+
+            // Restore channel from sessionStorage (not URL hash)
+            const savedChannel = sessionStorage.getItem('podcastChannel');
+            if (savedChannel) {
+                currentChannel = savedChannel;
+                highlightChannel(currentChannel);
+            }
+
+            filterAndRender();
+
+            if (currentTopTab === 'content' && filteredEpisodes.length > 0) {
+                loadEpisode(0, true);
+            } else if (currentTopTab === 'home') {
+                renderHomeView();
+            }
+
+            // Setup search
+            document.getElementById('search-input').addEventListener('input', handleSearch);
+            document.addEventListener('keydown', handleKeyboard);
+            window.addEventListener('popstate', (e) => {
+                // Restore tab and channel from history state
+                if (e.state && e.state.tab) {
+                    // Restore the channel and tab that were active before navigating away
+                    const prevChannel = e.state.channel !== undefined ? e.state.channel : null;
+                    currentChannel = prevChannel;
+                    highlightChannel(currentChannel);
+                    filterAndRender();
+                    switchTopTab(e.state.tab);
+                    return;
+                }
+
+                const state = getStateFromUrl();
+                const tab = new URLSearchParams(window.location.hash.slice(1)).get('tab');
+                if (tab) switchTopTab(tab);
+
+                if (state.podcast) {
+                    currentChannel = state.podcast;
+                    highlightChannel(currentChannel);
+                } else {
+                    currentChannel = null;
+                    highlightChannel(null);
+                }
+                filterAndRender();
+                if (state.episode) {
+                    const idx = filteredEpisodes.findIndex(ep => ep.id === state.episode);
+                    if (idx >= 0) loadEpisode(idx, true);
+                }
+            });
+        }
+
+        function buildAllEpisodes() {
+            allEpisodes = [];
+            for (const podcast of PODCAST_DATA.podcasts) {
+                const episodes = PODCAST_DATA.episodes[podcast.id] || [];
+                for (const ep of episodes) {
+                    allEpisodes.push({
+                        ...ep,
+                        _podcastId: podcast.id,
+                        _podcastName: podcastNames[podcast.id] || podcast.name,
+                    });
+                }
+            }
+            // Sort by date descending
+            allEpisodes.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        }
+
+        let channelPanelOpen = false;
+
+        function buildChannelBar() {
+            const panel = document.getElementById('channel-panel');
+            let html = '<div class="channel-panel-grid">';
+
+            // "All" row
+            html += `<div class="channel-provider">
+                <span class="channel-provider-label"></span>
+                <div class="channel-provider-chips">
+                    <div class="channel-chip channel-chip-all ${!currentChannel ? 'active' : ''}" data-channel="__all__" onclick="selectChannel(null)">All Channels</div>
+                </div>
+            </div>`;
+
+            // Grouped podcasts by provider
+            for (const [groupName, groupInfo] of Object.entries(PROVIDER_GROUPS)) {
+                const chips = groupInfo.podcasts.map(pid => {
+                    const podcast = PODCAST_DATA.podcasts.find(p => p.id === pid);
+                    if (!podcast) return '';
+                    const name = SHORT_NAMES[pid] || podcast.name;
+                    const count = podcast.loaded_episodes || 0;
+                    return `<div class="channel-chip" data-channel="${pid}" data-provider="${groupInfo.cssKey}" onclick="selectChannel('${pid}')">${name} <span class="ep-count">${count}</span></div>`;
+                }).join('');
+
+                html += `<div class="channel-provider">
+                    <span class="channel-provider-label">${groupInfo.icon} ${groupName}</span>
+                    <div class="channel-provider-chips">${chips}</div>
+                </div>`;
+            }
+
+            // Ungrouped
+            const groupedIds = new Set(Object.values(PROVIDER_GROUPS).flatMap(g => g.podcasts));
+            const ungrouped = PODCAST_DATA.podcasts.filter(p => !groupedIds.has(p.id));
+            if (ungrouped.length > 0) {
+                const chips = ungrouped.map(p => {
+                    const name = SHORT_NAMES[p.id] || p.name;
+                    const count = p.loaded_episodes || 0;
+                    return `<div class="channel-chip" data-channel="${p.id}" data-provider="other" onclick="selectChannel('${p.id}')">${name} <span class="ep-count">${count}</span></div>`;
+                }).join('');
+
+                html += `<div class="channel-provider">
+                    <span class="channel-provider-label">📚 Other</span>
+                    <div class="channel-provider-chips">${chips}</div>
+                </div>`;
+            }
+
+            html += '</div>';
+            panel.innerHTML = html;
+            updateActiveLabel();
+        }
+
+        function toggleChannelPanel() {
+            channelPanelOpen = !channelPanelOpen;
+            document.getElementById('channel-panel').classList.toggle('open', channelPanelOpen);
+            document.getElementById('channel-toggle').classList.toggle('open', channelPanelOpen);
+        }
+
+        // Provider color map for active label
+        const PROVIDER_COLORS = {
+            'bloomberg': { color: '#1976D2', bg: 'rgba(33,150,243,0.08)', darkBg: 'rgba(33,150,243,0.15)' },
+            'gs':        { color: '#7B6E2E', bg: 'rgba(123,110,46,0.08)', darkBg: 'rgba(123,110,46,0.15)' },
+            'ms':        { color: '#6366f1', bg: 'rgba(99,102,241,0.08)', darkBg: 'rgba(99,102,241,0.15)' },
+            'wsj':       { color: '#607D8B', bg: 'rgba(96,125,139,0.08)', darkBg: 'rgba(96,125,139,0.15)' },
+            'other':     { color: '#8D6E63', bg: 'rgba(141,110,99,0.08)', darkBg: 'rgba(141,110,99,0.15)' },
+        };
+
+        function updateActiveLabel() {
+            const textEl = document.getElementById('channel-active-text');
+            const clearEl = document.getElementById('channel-clear');
+            const labelEl = document.getElementById('channel-active-label');
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+
+            if (currentChannel) {
+                textEl.textContent = podcastNames[currentChannel] || currentChannel;
+                clearEl.classList.add('visible');
+                const prov = podcastProvider[currentChannel] || 'other';
+                const colors = PROVIDER_COLORS[prov];
+                labelEl.style.color = colors.color;
+                labelEl.style.background = isDark ? colors.darkBg : colors.bg;
+            } else {
+                textEl.textContent = 'All Channels';
+                clearEl.classList.remove('visible');
+                labelEl.style.color = '';
+                labelEl.style.background = '';
+            }
+        }
+
+        function highlightChannel(channelId) {
+            document.querySelectorAll('.channel-chip').forEach(chip => {
+                if (chip.dataset.channel === '__all__') {
+                    chip.classList.toggle('active', channelId === null);
+                } else {
+                    chip.classList.toggle('active', chip.dataset.channel === channelId);
+                }
+            });
+            updateActiveLabel();
+        }
+
+        function selectChannel(channelId) {
+            currentChannel = channelId;
+            if (channelId) {
+                sessionStorage.setItem('podcastChannel', channelId);
+            } else {
+                sessionStorage.removeItem('podcastChannel');
+            }
+            currentEpisode = null;
+            selectedIndex = -1;
+            document.getElementById('search-input').value = '';
+            highlightChannel(channelId);
+            // Collapse the panel
+            channelPanelOpen = false;
+            document.getElementById('channel-panel').classList.remove('open');
+            document.getElementById('channel-toggle').classList.remove('open');
+            filterAndRender();
+
+            // Re-render active view
+            if (currentTopTab === 'home') {
+                homeDaysShown = 5;
+                renderHomeView();
+            } else if (currentTopTab === 'summary') {
+                summaryDaysShown = 3;
+                renderSummaryView();
+            }
+
+            // Auto-select first episode
+            if (filteredEpisodes.length > 0) {
+                loadEpisode(0);
+            } else {
+                document.getElementById('content-body').innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📖</div>
+                        <h2>No Episodes</h2>
+                        <p>No episodes found for this channel.</p>
+                    </div>
+                `;
+                document.getElementById('content-title').textContent = 'No episodes';
+                document.getElementById('episode-link').style.display = 'none';
+            }
+            saveStateToUrl();
+        }
+
+        function filterAndRender() {
+            let episodes = allEpisodes;
+            if (currentChannel) {
+                episodes = episodes.filter(ep => ep._podcastId === currentChannel);
+            }
+
+            // Apply search
+            const query = document.getElementById('search-input').value.toLowerCase().trim();
+            if (query) {
+                episodes = episodes.filter(ep =>
+                    ep.title.toLowerCase().includes(query) ||
+                    ep.date?.includes(query) ||
+                    ep._podcastName.toLowerCase().includes(query) ||
+                    ep.summary?.toLowerCase().includes(query) ||
+                    ep.short_summary?.toLowerCase().includes(query)
+                );
+            }
+
+            filteredEpisodes = episodes;
+            renderEpisodeList();
+            updateEpisodeCount();
+        }
+
+        function renderEpisodeList() {
+            const list = document.getElementById('episode-list');
+
+            if (filteredEpisodes.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state" style="height: auto; padding: 40px;">
+                        <p>No episodes found.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Group episodes by date
+            const dateGroups = new Map();
+            for (const ep of filteredEpisodes) {
+                const date = ep.date || 'Unknown';
+                if (!dateGroups.has(date)) dateGroups.set(date, []);
+                dateGroups.get(date).push(ep);
+            }
+
+            const today = new Date().toISOString().slice(0, 10);
+            const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+            let globalIdx = 0;
+            let html = '';
+
+            for (const [date, episodes] of dateGroups) {
+                let dateLabel = formatDateHeader(date);
+                if (date === today) dateLabel = 'Today — ' + dateLabel;
+                else if (date === yesterday) dateLabel = 'Yesterday — ' + dateLabel;
+
+                const isToday = date === today;
+                html += `<div class="date-group-header ${isToday ? 'date-group-today' : ''}">
+                    <span class="date-label">${dateLabel}</span>
+                    <span class="date-count">${episodes.length}</span>
+                </div>`;
+
+                for (const ep of episodes) {
+                    const isActive = currentEpisode && currentEpisode.id === ep.id && currentEpisode._podcastId === ep._podcastId;
+                    const showChannelTag = !currentChannel; // show channel tag in "All" view
+                    html += `
+                        <div class="episode-item ${isActive ? 'active' : ''}" data-index="${globalIdx}" onclick="loadEpisode(${globalIdx})">
+                            <div class="episode-meta">
+                                ${showChannelTag ? `<span class="episode-channel-tag" data-provider="${podcastProvider[ep._podcastId] || 'other'}">${escapeHtml(ep._podcastName)}</span>` : ''}
+                                ${ep.has_summary ? '<span class="badge has-summary">Summary</span>' : ''}
+                            </div>
+                            <div class="episode-title">${escapeHtml(ep.title)}</div>
+                        </div>
+                    `;
+                    globalIdx++;
+                }
+            }
+
+            list.innerHTML = html;
+        }
+
+        function updateEpisodeCount() {
+            const total = currentChannel
+                ? (PODCAST_DATA.episodes[currentChannel]?.length || 0)
+                : allEpisodes.length;
+            const filtered = filteredEpisodes.length;
+            const label = currentChannel ? (podcastNames[currentChannel] || currentChannel) : 'All episodes';
+            const summarized = filteredEpisodes.filter(ep => ep.has_summary).length;
+
+            document.getElementById('count-text').textContent =
+                filtered === total ? `${label} · ${total} episodes` : `${label} · ${filtered} of ${total}`;
+            document.getElementById('summary-count').textContent = `${summarized} summarized`;
+        }
+
+        function loadEpisode(index, skipHistory = false) {
+            const episode = filteredEpisodes[index];
+            if (!episode) return;
+
+            currentEpisode = episode;
+            selectedIndex = index;
+
+            // Update UI
+            const podName = episode._podcastName;
+            document.getElementById('content-title').textContent = `${podName} — ${episode.title}`;
+
+            // Show/hide episode link
+            const linkEl = document.getElementById('episode-link');
+            if (episode.url) {
+                linkEl.href = episode.url;
+                linkEl.style.display = 'inline-block';
+            } else {
+                linkEl.style.display = 'none';
+            }
+
+            renderEpisodeList();
+            renderContent();
+
+            // Scroll content to top
+            document.getElementById('content-body').scrollTop = 0;
+
+            // Save state to URL
+            if (!skipHistory) saveStateToUrl();
+        }
+
+        // Transcript cache: { "podcastId/epId": "content string" }
+        const transcriptCache = {};
+
+        async function loadTranscript(ep) {
+            const key = `${ep._podcastId}/${ep.id}`;
+            if (transcriptCache[key]) return transcriptCache[key];
+            // Legacy: if content was bundled in the data file
+            if (ep.content) { transcriptCache[key] = ep.content; return ep.content; }
+            // Lazy-load from separate file
+            try {
+                const resp = await fetch(`transcripts/${ep._podcastId}/${ep.id}.json`);
+                if (!resp.ok) return null;
+                const data = await resp.json();
+                transcriptCache[key] = data.content;
+                return data.content;
+            } catch (e) {
+                console.warn('Failed to load transcript:', key, e);
+                return null;
+            }
+        }
+
+        async function renderContent() {
+            if (!currentEpisode) return;
+
+            const ep = currentEpisode;
+            const contentBody = document.getElementById('content-body');
+
+            let html = `
+                <div class="content-wrapper">
+                    <div class="episode-header">
+                        <div class="episode-header-date">${ep._podcastName} · ${formatDate(ep.date)}</div>
+                        <h1 class="episode-header-title">${escapeHtml(ep.title)}</h1>
+                    </div>
+            `;
+
+            // Summary panel
+            if (showSummary) {
+                html += `<div class="summary-panel">
+                    <h3>📋 Summary</h3>
+                    <div class="summary-content">
+                        ${ep.summary ? formatSummary(ep.summary) : '<p class="no-summary">No summary available yet.</p>'}
+                    </div>
+                </div>`;
+            }
+
+            // Transcript - lazy loaded
+            if (showTranscript) {
+                html += `<div class="transcript-content" style="font-size: ${currentFontSize}px;">
+                    <p style="color:#999;">Loading transcript...</p>
+                </div>`;
+            }
+
+            html += '</div>';
+            contentBody.innerHTML = html;
+
+            // Load transcript async
+            if (showTranscript && ep.has_content !== false) {
+                const content = await loadTranscript(ep);
+                const transcriptEl = contentBody.querySelector('.transcript-content');
+                if (transcriptEl && content) {
+                    transcriptEl.innerHTML = `<div style="font-size: ${currentFontSize}px;">${formatTranscript(content)}</div>`;
+                } else if (transcriptEl) {
+                    transcriptEl.innerHTML = '<p class="no-summary">No transcript available.</p>';
+                }
+            }
+        }
+
+        // URL state management
+        function getStateFromUrl() {
+            const hash = window.location.hash.slice(1);
+            const params = new URLSearchParams(hash);
+            return {
+                podcast: params.get('p'),
+                episode: params.get('e') ? parseInt(params.get('e')) : null
+            };
+        }
+
+        function saveStateToUrl(skipHistory = false) {
+            const params = new URLSearchParams();
+            if (currentChannel) params.set('p', currentChannel);
+            if (currentEpisode) {
+                params.set('e', currentEpisode.id);
+                if (!currentChannel) params.set('p', currentEpisode._podcastId);
+            }
+            const newHash = '#' + params.toString();
+            if (skipHistory) {
+                history.replaceState(null, '', newHash);
+            } else {
+                history.pushState(null, '', newHash);
+            }
+        }
+
+        // Preferences
+        function loadPreferences() {
+            if (localStorage.getItem('podcast-theme') === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                document.getElementById('theme-btn').textContent = '☀️';
+            }
+            const savedFont = localStorage.getItem('podcast-font-size');
+            if (savedFont) currentFontSize = parseInt(savedFont);
+            const savedSummary = localStorage.getItem('podcast-show-summary');
+            const savedTranscript = localStorage.getItem('podcast-show-transcript');
+            if (savedSummary !== null) showSummary = savedSummary === 'true';
+            if (savedTranscript !== null) showTranscript = savedTranscript === 'true';
+            updateToggleButtons();
+        }
+
+        // Search
+        function handleSearch(e) {
+            selectedIndex = -1;
+            filterAndRender();
+        }
+
+        // Keyboard
+        function handleKeyboard(e) {
+            const searchInput = document.getElementById('search-input');
+            const isSearchFocused = document.activeElement === searchInput;
+
+            if (e.key === '/' && !isSearchFocused) {
+                e.preventDefault();
+                searchInput.focus();
+                return;
+            }
+
+            if (e.key === 'o' && !isSearchFocused) {
+                e.preventDefault();
+                toggleChannelPanel();
+                return;
+            }
+
+            if (e.key === 'c' && !isSearchFocused) {
+                e.preventDefault();
+                selectChannel(null);
+                return;
+            }
+
+            if (e.key === 'Escape') {
+                searchInput.value = '';
+                searchInput.blur();
+                filterAndRender();
+                return;
+            }
+
+            if (e.key === 'Tab' && !isSearchFocused) {
+                e.preventDefault();
+                const podcasts = PODCAST_DATA.podcasts;
+                const allIds = [null, ...podcasts.map(p => p.id)];
+                const currentIdx = allIds.indexOf(currentChannel);
+                const nextIdx = e.shiftKey
+                    ? (currentIdx - 1 + allIds.length) % allIds.length
+                    : (currentIdx + 1) % allIds.length;
+                selectChannel(allIds[nextIdx]);
+                return;
+            }
+
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (e.key === 'ArrowDown') {
+                    selectedIndex = Math.min(selectedIndex + 1, filteredEpisodes.length - 1);
+                } else {
+                    selectedIndex = Math.max(selectedIndex - 1, 0);
+                }
+                if (selectedIndex >= 0) {
+                    loadEpisode(selectedIndex);
+                    document.querySelectorAll('.episode-item')[selectedIndex]?.scrollIntoView({ block: 'nearest' });
+                }
+            }
+        }
+
+        // View toggles
+        function toggleView(type) {
+            if (type === 'summary') {
+                showSummary = !showSummary;
+                localStorage.setItem('podcast-show-summary', showSummary);
+            } else {
+                showTranscript = !showTranscript;
+                localStorage.setItem('podcast-show-transcript', showTranscript);
+            }
+            updateToggleButtons();
+            renderContent();
+        }
+
+        function updateToggleButtons() {
+            document.getElementById('btn-summary').classList.toggle('active', showSummary);
+            document.getElementById('btn-transcript').classList.toggle('active', showTranscript);
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.getAttribute('data-theme') === 'dark';
+            if (isDark) {
+                html.removeAttribute('data-theme');
+                document.getElementById('theme-btn').textContent = '🌙';
+                localStorage.setItem('podcast-theme', 'light');
+            } else {
+                html.setAttribute('data-theme', 'dark');
+                document.getElementById('theme-btn').textContent = '☀️';
+                localStorage.setItem('podcast-theme', 'dark');
+            }
+        }
+
+        function changeFontSize(delta) {
+            currentFontSize = Math.max(12, Math.min(24, currentFontSize + delta));
+            localStorage.setItem('podcast-font-size', currentFontSize);
+            const transcript = document.querySelector('.transcript-content');
+            if (transcript) transcript.style.fontSize = `${currentFontSize}px`;
+            const summary = document.querySelector('.summary-content');
+            if (summary) summary.style.fontSize = `${currentFontSize}px`;
+        }
+
+        // Download as image
+        async function downloadAsImage(type) {
+            if (!currentEpisode) return;
+            const ep = currentEpisode;
+
+            // Determine content
+            let title = ep.title;
+            let meta = `${ep._podcastName} · ${formatDate(ep.date)}`;
+            let htmlContent;
+
+            if (type === 'summary') {
+                if (!ep.summary) { alert('No summary available for this episode.'); return; }
+                htmlContent = formatSummary(ep.summary);
+            } else {
+                const content = await loadTranscript(ep);
+                if (!content) { alert('No transcript available for this episode.'); return; }
+                htmlContent = formatTranscript(content);
+            }
+
+            // Detect CJK
+            const hasCJK = /[\u4e00-\u9fff\u3400-\u4dbf]/.test(title + htmlContent);
+            const textLen = htmlContent.length;
+
+            let width = 800;
+            if (textLen > 5000) width = 1000;
+
+            const fontFamily = hasCJK
+                ? '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif'
+                : '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+            const fontSize = hasCJK ? '15px' : '16px';
+            const lineHeight = '1.8';
+
+            // Create temp container
+            const container = document.createElement('div');
+            container.style.cssText = `position: absolute; left: -9999px; top: 0; width: ${width}px; background: #ffffff; padding: 40px 48px;`;
+
+            const typeLabel = type === 'summary' ? '📋 Summary' : '📄 Transcript';
+            container.innerHTML = `
+                <div style="font-size: 11px; color: #999; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; font-family: ${fontFamily};">${typeLabel}</div>
+                <h1 style="margin: 0 0 8px 0; font-size: ${hasCJK ? '24px' : '26px'}; color: #1a1a1a; font-family: ${fontFamily}; font-weight: 700; line-height: 1.3;">${escapeHtml(title)}</h1>
+                <div style="font-size: 13px; color: #999; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 2px solid #e5e7eb; font-family: ${fontFamily}; line-height: 1.5;">${escapeHtml(meta)}</div>
+                <div id="img-export-content" style="color: #333; line-height: ${lineHeight}; font-size: ${fontSize}; font-family: ${fontFamily};">${htmlContent}</div>
+            `;
+            document.body.appendChild(container);
+
+            // Force inline styles for html2canvas
+            container.querySelectorAll('#img-export-content *').forEach(el => {
+                el.style.fontFamily = fontFamily;
+                el.style.lineHeight = lineHeight;
+                el.style.color = el.style.color || '#333';
+                el.style.maxWidth = '100%';
+            });
+            container.querySelectorAll('#img-export-content h1, #img-export-content h2, #img-export-content h3').forEach(el => {
+                el.style.fontSize = hasCJK ? '18px' : '20px';
+                el.style.fontWeight = '700';
+                el.style.color = '#c0601a';
+                el.style.margin = '18px 0 8px 0';
+            });
+            container.querySelectorAll('#img-export-content li').forEach(el => {
+                el.style.fontSize = fontSize;
+                el.style.marginBottom = '4px';
+            });
+            container.querySelectorAll('#img-export-content strong, #img-export-content b').forEach(el => {
+                el.style.fontWeight = '700';
+                el.style.color = '#1a1a1a';
+            });
+            container.querySelectorAll('#img-export-content hr').forEach(el => {
+                el.style.border = 'none';
+                el.style.borderTop = '1px solid #e5e7eb';
+                el.style.margin = '16px 0';
+            });
+            container.querySelectorAll('#img-export-content blockquote').forEach(el => {
+                el.style.borderLeft = '3px solid #c0601a';
+                el.style.paddingLeft = '14px';
+                el.style.color = '#666';
+                el.style.fontStyle = 'italic';
+            });
+
+            try {
+                const canvas = await html2canvas(container, {
+                    backgroundColor: '#ffffff',
+                    scale: 2,
+                    useCORS: true,
+                    allowTaint: true,
+                    logging: false
+                });
+
+                document.body.removeChild(container);
+
+                const link = document.createElement('a');
+                const safeTitle = title.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, '_').substring(0, 50);
+                link.download = `${safeTitle}_${type}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            } catch (e) {
+                document.body.removeChild(container);
+                console.error('Download failed:', e);
+                alert('Download failed. Try again.');
+            }
+        }
+
+        // Formatters
+        function formatDateHeader(dateStr) {
+            if (!dateStr || dateStr === 'Unknown') return 'Unknown Date';
+            try {
+                const date = new Date(dateStr + 'T00:00:00');
+                return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+            } catch {
+                return dateStr;
+            }
+        }
+
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            try {
+                const date = new Date(dateStr + 'T00:00:00');
+                return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+            } catch {
+                return dateStr;
+            }
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatSummary(summary) {
+            if (!summary) return '';
+            // Strip metadata header
+            let content = summary.replace(/^#[^#].*?\n---\n/s, '');
+            // Use marked for proper markdown rendering
+            if (typeof marked !== 'undefined') {
+                return marked.parse(content);
+            }
+            // Fallback: return as preformatted text
+            return '<pre style="white-space:pre-wrap;">' + escapeHtml(content) + '</pre>';
+        }
+
+        // Top-level tab switching
+        let currentTopTab = sessionStorage.getItem('podcastTopTab') || 'home';
+        let homeDaysShown = 5;
+
+        function switchTopTab(tabName) {
+            currentTopTab = tabName;
+            sessionStorage.setItem('podcastTopTab', tabName);
+
+            document.querySelectorAll('.top-tab').forEach(tab => {
+                tab.classList.toggle('active', tab.dataset.tab === tabName);
+            });
+
+            const homeView = document.getElementById('home-view');
+            const summaryView = document.getElementById('summary-view');
+            const contentView = document.getElementById('content-view');
+
+            homeView.style.display = 'none';
+            homeView.classList.remove('active');
+            summaryView.style.display = 'none';
+            summaryView.classList.remove('active');
+            contentView.style.display = 'none';
+
+            if (tabName === 'home') {
+                homeView.style.display = 'block';
+                homeView.classList.add('active');
+                renderHomeView();
+            } else if (tabName === 'summary') {
+                summaryView.style.display = 'block';
+                summaryView.classList.add('active');
+                renderSummaryView();
+            } else {
+                contentView.style.display = 'flex';
+            }
+        }
+
+        // Home view (headlines only)
+        function renderHomeView() {
+            const container = document.getElementById('home-view-inner');
+            let episodes = allEpisodes.filter(ep => ep.has_summary && ep.summary);
+            if (currentChannel) {
+                episodes = episodes.filter(ep => ep._podcastId === currentChannel);
+            }
+
+            if (episodes.length === 0) {
+                container.innerHTML = '<div class="summary-no-data">No episodes available.</div>';
+                return;
+            }
+
+            // Group by date
+            const dateGroups = new Map();
+            for (const ep of episodes) {
+                const date = ep.date || 'Unknown';
+                if (!dateGroups.has(date)) dateGroups.set(date, []);
+                dateGroups.get(date).push(ep);
+            }
+
+            const allDates = Array.from(dateGroups.keys()).sort((a, b) => b.localeCompare(a));
+            const datesToShow = allDates.slice(0, homeDaysShown);
+            const hasMore = allDates.length > homeDaysShown;
+
+            let html = '';
+            for (const date of datesToShow) {
+                const eps = dateGroups.get(date);
+                const dateLabel = formatDateHeader(date);
+                html += `<div class="home-date-header">${dateLabel} <span class="home-date-count">${eps.length}</span></div>`;
+                html += '<ul class="home-headlines">';
+                for (const ep of eps) {
+                    const { providerIcon, showName } = getProviderInfo(ep._podcastId, ep._podcastName);
+                    html += `<li class="home-headline" onclick="openEpisodeFromSummary('${ep._podcastId}', ${ep.id})">
+                        <span class="home-headline-source">${providerIcon} ${escapeHtml(showName)}</span>
+                        <span class="home-headline-title">${escapeHtml(ep.title)}</span>
+                    </li>`;
+                }
+                html += '</ul>';
+            }
+
+            if (hasMore) {
+                html += `<button class="home-load-more" onclick="loadMoreHomeDays()">Load more days (${allDates.length - homeDaysShown} remaining)</button>`;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function loadMoreHomeDays() {
+            homeDaysShown += 5;
+            renderHomeView();
+        }
+
+        // Summary view
+        let summaryDaysShown = 3;
+
+        function getSummaryEpisodes() {
+            let episodes = allEpisodes.filter(ep => ep.has_summary && ep.summary);
+            if (currentChannel) {
+                episodes = episodes.filter(ep => ep._podcastId === currentChannel);
+            }
+            return episodes;
+        }
+
+        function renderSummaryView() {
+            const container = document.getElementById('summary-view-inner');
+            const episodes = getSummaryEpisodes();
+
+            if (episodes.length === 0) {
+                container.innerHTML = '<div class="summary-no-data">No summaries available.</div>';
+                return;
+            }
+
+            // Group by date
+            const dateGroups = new Map();
+            for (const ep of episodes) {
+                const date = ep.date || 'Unknown';
+                if (!dateGroups.has(date)) dateGroups.set(date, []);
+                dateGroups.get(date).push(ep);
+            }
+
+            const allDates = Array.from(dateGroups.keys()).sort((a, b) => b.localeCompare(a));
+            const datesToShow = allDates.slice(0, summaryDaysShown);
+            const hasMore = allDates.length > summaryDaysShown;
+
+            let html = '';
+            for (const date of datesToShow) {
+                const eps = dateGroups.get(date);
+                const dateLabel = formatDateHeader(date);
+                html += `<div class="summary-date-header">${dateLabel} <span class="summary-date-count">${eps.length} episode${eps.length > 1 ? 's' : ''}</span></div>`;
+                html += '<div class="summary-cards-grid">';
+
+                for (const ep of eps) {
+                    const cardId = 'scard-' + ep._podcastId + '-' + ep.id;
+                    const { providerIcon, providerLabel, showName } = getProviderInfo(ep._podcastId, ep._podcastName);
+                    const takeaways = extractTakeaways(ep.summary);
+                    const tags = ep.tags || {};
+                    const shortSum = ep.short_summary;
+
+                    // Build tags HTML
+                    let tagsHtml = '';
+                    if (tags.tickers?.length || tags.assets?.length || tags.themes?.length) {
+                        tagsHtml = '<div class="summary-card-tags">';
+                        (tags.tickers || []).forEach(t => { tagsHtml += `<span class="stag stag-ticker">$${escapeHtml(t)}</span>`; });
+                        (tags.assets || []).forEach(a => { tagsHtml += `<span class="stag stag-asset">${escapeHtml(a)}</span>`; });
+                        (tags.themes || []).forEach(t => { tagsHtml += `<span class="stag stag-theme">${escapeHtml(t)}</span>`; });
+                        tagsHtml += '</div>';
+                    }
+
+                    // Use short_summary if available, otherwise fall back to extractTakeaways
+                    let previewHtml;
+                    if (shortSum) {
+                        previewHtml = `<div class="summary-card-short">${escapeHtml(shortSum)}</div>`;
+                    } else {
+                        previewHtml = `<ul>${takeaways.map(t => '<li>' + escapeHtml(t) + '</li>').join('')}</ul>`;
+                    }
+
+                    html += `<div class="summary-card" id="${cardId}">
+                        <div class="summary-card-header" onclick="openEpisodeFromSummary('${ep._podcastId}', ${ep.id})" style="cursor:pointer;">
+                            <div class="summary-card-source">
+                                <span class="provider-icon">${providerIcon}</span>
+                                ${providerLabel}
+                                <span class="summary-card-show">${escapeHtml(showName)}</span>
+                            </div>
+                        </div>
+                        <div class="summary-card-title" onclick="openEpisodeFromSummary('${ep._podcastId}', ${ep.id})" style="cursor:pointer;">${escapeHtml(ep.title)}</div>
+                        <div class="summary-card-takeaways" onclick="openEpisodeFromSummary('${ep._podcastId}', ${ep.id})" style="cursor:pointer;">
+                            ${previewHtml}
+                        </div>
+                        ${tagsHtml}
+                        <div class="summary-card-expand-btn" onclick="event.stopPropagation(); toggleSummaryCard('${cardId}')">Show full summary</div>
+                        <div class="summary-card-body" style="display:none;">
+                            <div class="summary-content">${formatSummary(ep.summary)}</div>
+                        </div>
+                    </div>`;
+                }
+                html += '</div>';
+            }
+
+            if (hasMore) {
+                html += `<button class="summary-load-more" onclick="loadMoreSummaryDays()">Load more days (${allDates.length - summaryDaysShown} remaining)</button>`;
+            }
+
+            container.innerHTML = html;
+        }
+
+        // Provider icons (inline SVG or emoji fallback)
+        const PROVIDER_ICONS = {
+            'bloomberg': '<img src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%274%27 fill=%27%23000%27/%3E%3Ctext x=%2716%27 y=%2722%27 text-anchor=%27middle%27 font-family=%27Arial%27 font-weight=%27bold%27 font-size=%2720%27 fill=%27%23fff%27%3EB%3C/text%3E%3C/svg%3E" alt="Bloomberg">',
+            'gs': '<img src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%274%27 fill=%27%237B6E2E%27/%3E%3Ctext x=%2716%27 y=%2722%27 text-anchor=%27middle%27 font-family=%27Arial%27 font-weight=%27bold%27 font-size=%2718%27 fill=%27%23fff%27%3EGS%3C/text%3E%3C/svg%3E" alt="Goldman Sachs">',
+            'ms': '<img src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%274%27 fill=%27%236366f1%27/%3E%3Ctext x=%2716%27 y=%2722%27 text-anchor=%27middle%27 font-family=%27Arial%27 font-weight=%27bold%27 font-size=%2718%27 fill=%27%23fff%27%3EMS%3C/text%3E%3C/svg%3E" alt="Morgan Stanley">',
+            'wsj': '<img src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%274%27 fill=%27%23607D8B%27/%3E%3Ctext x=%2716%27 y=%2721%27 text-anchor=%27middle%27 font-family=%27Arial%27 font-weight=%27bold%27 font-size=%2714%27 fill=%27%23fff%27%3EWSJ%3C/text%3E%3C/svg%3E" alt="WSJ">',
+            'other': '',
+        };
+
+        function getProviderInfo(podcastId, podcastName) {
+            for (const [groupName, groupInfo] of Object.entries(PROVIDER_GROUPS)) {
+                if (groupInfo.podcasts.includes(podcastId)) {
+                    const shortName = SHORT_NAMES[podcastId] || podcastName;
+                    return {
+                        providerIcon: PROVIDER_ICONS[groupInfo.cssKey] || groupInfo.icon,
+                        providerLabel: groupName,
+                        showName: shortName,
+                    };
+                }
+            }
+            return { providerIcon: '', providerLabel: '', showName: podcastName };
+        }
+
+        function extractTakeaways(summary) {
+            if (!summary) return ['No summary available'];
+            // Strip metadata header
+            let content = summary.replace(/^#[^#].*?\n---\n/s, '');
+            // Look for the first set of bullet points (top takeaways)
+            const lines = content.split('\n');
+            const bullets = [];
+            let inList = false;
+            for (const line of lines) {
+                const trimmed = line.trim();
+                // Match markdown bullet lines: "- text" or "* text" or "1. text"
+                const bulletMatch = trimmed.match(/^[-*]\s+(.+)/) || trimmed.match(/^\d+\.\s+(.+)/);
+                if (bulletMatch) {
+                    // Skip sub-bullets (indented)
+                    if (line.match(/^\s{4,}/)) continue;
+                    let text = bulletMatch[1]
+                        .replace(/\*\*/g, '')  // strip bold
+                        .replace(/\*/g, '')
+                        .replace(/`/g, '')
+                        .trim();
+                    if (text.length > 3) {
+                        bullets.push(text);
+                        inList = true;
+                    }
+                } else if (inList && bullets.length >= 3) {
+                    break;  // Stop after first block of bullets
+                } else if (inList && !trimmed) {
+                    break;
+                }
+            }
+            // Return top 5 bullets, or first 200 chars as single item
+            if (bullets.length > 0) return bullets.slice(0, 5);
+            // Fallback: first 200 chars
+            const plain = content.replace(/[#*_`~\[\]]/g, '').replace(/\n+/g, ' ').trim();
+            return [plain.substring(0, 200) + (plain.length > 200 ? '...' : '')];
+        }
+
+        function openEpisodeFromSummary(podcastId, episodeId) {
+            // Tag current history entry with the current tab, then push a new entry for content
+            const prevChannel = currentChannel;
+            history.replaceState({ tab: currentTopTab, channel: prevChannel }, '', window.location.pathname);
+            history.pushState(null, '', window.location.pathname);
+
+            // Switch to Content tab with "All Channels" view, scrolled to the right episode
+            switchTopTab('content');
+            currentChannel = null;
+            highlightChannel(null);
+            sessionStorage.removeItem('podcastChannel');
+            filterAndRender();
+
+            // Find and load the episode in the "All" view
+            const idx = filteredEpisodes.findIndex(ep => ep.id === episodeId && ep._podcastId === podcastId);
+            if (idx >= 0) {
+                loadEpisode(idx, true);
+                // Ensure summary view is on
+                if (!showSummary) {
+                    showSummary = true;
+                    localStorage.setItem('podcast-show-summary', 'true');
+                    updateToggleButtons();
+                }
+                renderContent();
+                document.querySelectorAll('.episode-item')[idx]?.scrollIntoView({ block: 'nearest' });
+            }
+        }
+
+        function toggleSummaryCard(cardId) {
+            const card = document.getElementById(cardId);
+            if (!card) return;
+            const isExpanded = card.classList.contains('expanded');
+            const body = card.querySelector('.summary-card-body');
+            const expandBtn = card.querySelector('.summary-card-expand-btn');
+
+            if (isExpanded) {
+                card.classList.remove('expanded');
+                body.style.display = 'none';
+                if (expandBtn) expandBtn.textContent = 'Show full summary';
+            } else {
+                card.classList.add('expanded');
+                body.style.display = 'block';
+                if (expandBtn) expandBtn.textContent = 'Hide full summary';
+            }
+        }
+
+        function loadMoreSummaryDays() {
+            summaryDaysShown += 3;
+            renderSummaryView();
+        }
+
+        function formatTranscript(content) {
+            if (!content) return '<p><em>No transcript available.</em></p>';
+
+            content = content.replace(/\d*\s*\d{2}:\d{2}:\d{2}[,\.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,\.]\d{3}\s*/g, '');
+            content = content.replace(/^\d+\s*$/gm, '');
+            content = content.replace(/\n{3,}/g, '\n\n').trim();
+
+            // Detect Chinese content — needs special paragraph handling
+            const hasChinese = /[\u4e00-\u9fff]{10,}/.test(content);
+            if (hasChinese && !content.includes('\n\n')) {
+                // Has proper punctuation — group sentences into paragraphs
+                const hasPunctuation = /[。！？；]/.test(content);
+                if (hasPunctuation) {
+                    const parts = content.split(/(?<=[。！？；])/g).filter(s => s.trim());
+                    const paragraphs = [];
+                    let current = [];
+                    let charCount = 0;
+                    for (const part of parts) {
+                        current.push(part.trim());
+                        charCount += part.length;
+                        if (charCount > 180) {
+                            paragraphs.push(current.join(''));
+                            current = [];
+                            charCount = 0;
+                        }
+                    }
+                    if (current.length > 0) paragraphs.push(current.join(''));
+                    return paragraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('');
+                }
+
+                // No punctuation (raw Whisper output) — split at natural break points
+                // Break before English words/numbers or common topic-change markers
+                const paragraphs = [];
+                // Split where there's a space followed by a Chinese char or English word
+                const segments = content.split(/\s+/).filter(s => s);
+                let current = [];
+                let charCount = 0;
+                for (const seg of segments) {
+                    // If we have enough chars and this segment starts with English/number,
+                    // treat it as a potential break point
+                    const startsWithEnglish = /^[A-Za-z0-9]/.test(seg);
+                    if (charCount > 150 && startsWithEnglish) {
+                        paragraphs.push(current.join(''));
+                        current = [];
+                        charCount = 0;
+                    }
+                    current.push(seg);
+                    charCount += seg.length;
+                    // Hard break if too long with no English break points
+                    if (charCount > 300) {
+                        paragraphs.push(current.join(''));
+                        current = [];
+                        charCount = 0;
+                    }
+                }
+                if (current.length > 0) paragraphs.push(current.join(''));
+
+                if (paragraphs.length <= 1) {
+                    // Still couldn't split — just show as one block with extra line height
+                    return `<p style="line-height:2.2">${escapeHtml(content)}</p>`;
+                }
+                return paragraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('');
+            }
+
+            const hasSpeakers = /Speaker\s*\d+:/i.test(content);
+
+            if (hasSpeakers) {
+                const lines = content.split('\n').map(l => l.trim()).filter(l => l);
+                const merged = [];
+                let currentSpeaker = null;
+                let currentText = [];
+
+                for (const line of lines) {
+                    const speakerMatch = line.match(/^(Speaker\s*\d+):\s*(.*)/i);
+                    if (speakerMatch) {
+                        const speaker = speakerMatch[1];
+                        const text = speakerMatch[2];
+                        if (speaker === currentSpeaker) {
+                            currentText.push(text);
+                        } else {
+                            if (currentSpeaker && currentText.length > 0) {
+                                merged.push({ speaker: currentSpeaker, text: currentText.join(' ') });
+                            }
+                            currentSpeaker = speaker;
+                            currentText = [text];
+                        }
+                    } else if (currentSpeaker) {
+                        currentText.push(line);
+                    }
+                }
+                if (currentSpeaker && currentText.length > 0) {
+                    merged.push({ speaker: currentSpeaker, text: currentText.join(' ') });
+                }
+
+                return merged.map(m =>
+                    `<p><strong class="speaker">${escapeHtml(m.speaker)}:</strong> ${escapeHtml(m.text)}</p>`
+                ).join('');
+            }
+
+            if (content.includes('\n\n')) {
+                const paragraphs = content.split(/\n\n+/);
+                return paragraphs.map(p => {
+                    p = p.trim();
+                    if (!p) return '';
+                    return `<p>${escapeHtml(p)}</p>`;
+                }).join('');
+            }
+
+            const sentences = content.match(/[^.!?]+[.!?]+[\s"]*/g) || [content];
+            const paragraphs = [];
+            let current = [];
+            let wordCount = 0;
+
+            const transitionStart = /^(So,?\s|Now,?\s|Anyway,?\s|Well,?\s|Okay,?\s|All right,?\s|Actually,?\s|Look,?\s|And so,?\s|But anyway,?\s|Moving on,?\s|Let me|Let's|I think|I mean,?\s|You know,?\s)/i;
+
+            for (let i = 0; i < sentences.length; i++) {
+                const s = sentences[i].trim();
+                if (!s) continue;
+
+                const words = s.split(/\s+/).length;
+                const isQuestion = s.endsWith('?') || s.endsWith('?" ');
+                const nextIsTransition = sentences[i + 1] && transitionStart.test(sentences[i + 1].trim());
+                const isTransition = transitionStart.test(s);
+
+                const shouldBreak = (
+                    (wordCount > 40 && (isQuestion || nextIsTransition)) ||
+                    (wordCount > 30 && isTransition && current.length > 0) ||
+                    (wordCount > 120)
+                );
+
+                if (shouldBreak && current.length > 0) {
+                    paragraphs.push(current.join(' '));
+                    current = [];
+                    wordCount = 0;
+                }
+
+                current.push(s);
+                wordCount += words;
+            }
+
+            if (current.length > 0) {
+                paragraphs.push(current.join(' '));
+            }
+
+            return paragraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('');
+        }
+    </script>
+</body>
+</html>

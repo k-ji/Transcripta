@@ -1,0 +1,66 @@
+# Transcripta Podcast Configuration
+# Add your podcasts here. Two types supported:
+#   type: rss      — RSS feed (auto-detected if rss_url is present)
+#   type: youtube  — YouTube channel search
+#
+# Fields:
+#   name              — Display name
+#   rss_url           — RSS feed URL (implies type: rss)
+#   has_transcripts   — true if the RSS feed includes transcript text (skip Whisper)
+#   type: youtube     — Fetch audio via yt-dlp
+#   search_queries    — YouTube search strings
+#   title_must_contain — Filter results by required title words
+
+oddlots:
+  name: OddLots
+  rss_url: https://www.omnycontent.com/d/playlist/e73c998e-6e60-432f-8610-ae210140c5b1/8a94442e-5a74-4fa2-8b8d-ae27003a8d6b/982f5071-765c-403d-969d-ae27003a8d83/podcast.rss
+  has_transcripts: true
+
+allin:
+  name: All-In Podcast
+  rss_url: https://rss.libsyn.com/shows/254861/destinations/1928300.xml
+  has_transcripts: false
+
+bigtake:
+  name: Big Take
+  rss_url: https://www.omnycontent.com/d/playlist/e73c998e-6e60-432f-8610-ae210140c5b1/825d4e29-b616-46f4-afd7-ae2b0013005c/8b1dd624-a026-43e9-8b57-ae2b00130066/podcast.rss
+  has_transcripts: true
+
+wallstreetweek:
+  name: Wall Street Week
+  rss_url: https://www.omnycontent.com/d/playlist/e73c998e-6e60-432f-8610-ae210140c5b1/3441857d-10f0-47c5-991f-ae3c0021f233/9040f928-9636-419d-8ac6-ae3c0021f241/podcast.rss
+  has_transcripts: true
+
+marketplace:
+  name: Marketplace
+  rss_url: https://feeds.publicradio.org/public_feeds/marketplace
+  has_transcripts: false
+
+thoughtsonthemarket:
+  name: Thoughts on the Market
+  rss_url: https://rss.art19.com/thoughts-on-the-market
+  has_transcripts: false
+
+bloombergsurveillanc:
+  name: Bloomberg Surveillance
+  rss_url: https://www.omnycontent.com/d/playlist/e73c998e-6e60-432f-8610-ae210140c5b1/8e704079-ca57-4eac-9741-ae27003e2b7f/9739700c-72c3-4176-ae55-ae27003e2b96/podcast.rss
+  has_transcripts: true
+
+wsjwhatsnews:
+  name: "WSJ What's News"
+  rss_url: https://video-api.wsj.com/podcast/rss/wsj/whats-news
+  has_transcripts: false
+
+realyield:
+  name: Bloomberg Real Yield
+  type: youtube
+  search_queries:
+    - 'Bloomberg Television "Real Yield" full episode'
+  title_must_contain: [Real Yield]
+
+theclose:
+  name: Bloomberg The Close
+  type: youtube
+  search_queries:
+    - 'Bloomberg Television "The Close" full show'
+  title_must_contain: [The Close]
